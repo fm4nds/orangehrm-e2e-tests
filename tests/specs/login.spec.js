@@ -1,118 +1,94 @@
-import { expect, test } from '@playwright/test';
-import dotenv from 'dotenv';
-import { LoginElements } from '../elements/LoginElements.js';
-import { LoginPage } from '../pages/LoginPage.js';
+import { credentials } from '../config/env.js';
+import { expect, test } from '../fixtures/test.js';
 
-dotenv.config();
+test.describe('Login', () => {
+	test(
+		'logs in with valid credentials',
+		{ tag: '@smoke' },
+		async ({ page, loginPage }) => {
+			await loginPage.login(credentials);
 
-test.describe('Login Functionality', () => {
-	let loginPage;
+			await expect(page).toHaveURL(/dashboard/);
+			await expect(
+				page.getByRole('heading', { name: 'Dashboard' }),
+			).toBeVisible();
+		},
+	);
 
-	test.beforeEach(async ({ page }) => {
-		loginPage = new LoginPage(page);
-		await loginPage.navigateToLogin();
+	test('requires the username', async ({ loginPage }) => {
+		await loginPage.login({ password: credentials.password });
+
+		await expect(loginPage.usernameError).toBeVisible();
+		await expect(loginPage.passwordError).toBeHidden();
 	});
 
-	test.describe('Successful Login', () => {
-		test('Should login successfully with valid credentials', async ({
-			page,
-		}) => {
-			await loginPage.login(
-				process.env.ORANGEHRM_USERNAME,
-				process.env.ORANGEHRM_PASSWORD,
-			);
-			await loginPage.expectToBeOnDashboard();
-		});
+	test('requires the password', async ({ loginPage }) => {
+		await loginPage.login({ username: credentials.username });
+
+		await expect(loginPage.passwordError).toBeVisible();
+		await expect(loginPage.usernameError).toBeHidden();
 	});
 
-	test.describe('Form Validation', () => {
-		test('Should display required field message when username field is empty', async ({
-			page,
-		}) => {
-			await loginPage.loginWithOnlyPassword(
-				process.env.ORANGEHRM_PASSWORD,
-			);
-			await expect(
-				page.locator(LoginElements.requiredFieldErrorUsername),
-			).toBeVisible();
-		});
+	test('requires both fields', async ({ loginPage }) => {
+		await loginPage.login();
 
-		test('Should display required field message when password field is empty', async ({
-			page,
-		}) => {
-			await loginPage.loginWithOnlyUsername(
-				process.env.ORANGEHRM_USERNAME,
-			);
-			await expect(
-				page.locator(LoginElements.requiredFieldErrorPassword),
-			).toBeVisible();
-		});
-
-		test('Should display required field message when both fields are empty', async ({
-			page,
-		}) => {
-			await loginPage.loginWithEmptyFields();
-			await expect(
-				page.locator(LoginElements.requiredFieldErrorUsername),
-			).toBeVisible();
-			await expect(
-				page.locator(LoginElements.requiredFieldErrorPassword),
-			).toBeVisible();
-		});
-
-		test('Should display error message with invalid credentials', async ({
-			page,
-		}) => {
-			await loginPage.loginWithInvalidCredentials(
-				'invalid',
-				'invalid',
-			);
-			await expect(
-				page.locator(LoginElements.invalidCredentialsError),
-			).toBeVisible();
-		});
+		await expect(loginPage.usernameError).toBeVisible();
+		await expect(loginPage.passwordError).toBeVisible();
 	});
 
-	test.describe('Forgot Password', () => {
-		test('Should redirect correctly to password recovery page', async ({
-			page,
-		}) => {
-			await loginPage.navigateToForgotPassword();
-			await loginPage.expectToBeOnForgotPasswordPage();
+	test('rejects invalid credentials', async ({ page, loginPage }) => {
+		await loginPage.login({
+			username: 'invalid',
+			password: 'invalid',
 		});
 
-		test('Should display required field message when username field is empty in forgot password page', async ({
-			page,
-		}) => {
-			await loginPage.submitForgotPasswordWithEmptyFields();
-			await expect(
-				page.locator(LoginElements.forgotPassword.requiredFieldError),
-			).toBeVisible();
-		});
+		await expect(loginPage.invalidCredentialsAlert).toHaveText(
+			'Invalid credentials',
+		);
+		await expect(page).toHaveURL(/auth\/login/);
+	});
+});
 
-		test('Should display confirmation message after filling forgot password fields correctly', async ({
-			page,
-		}) => {
-			await loginPage.submitForgotPasswordForm(
-				process.env.ORANGEHRM_USERNAME,
-			);
-			await expect(
-				page.locator(
-					LoginElements.forgotPassword.confirmationMessage,
-				),
-			).toBeVisible();
-			await expect(
-				page.locator(
-					LoginElements.forgotPassword.confirmationMessage,
-				),
-			).toHaveText('Reset Password link sent successfully');
-		});
+test.describe('Forgot password', () => {
+	test('opens from the login page', async ({ page, loginPage }) => {
+		await loginPage.forgotPasswordLink.click();
 
-		test('Should redirect to login page after canceling password recovery process', async ({
-			page,
-		}) => {
-			await loginPage.cancelForgotPasswordForm();
-			await loginPage.expectToBeOnLoginPage();
-		});
+		await expect(page).toHaveURL(/requestPasswordResetCode/);
+	});
+
+	test('requires the username', async ({ forgotPasswordPage }) => {
+		await forgotPasswordPage.goto();
+		await forgotPasswordPage.requestReset();
+
+		await expect(forgotPasswordPage.requiredError).toBeVisible();
+	});
+
+	// The public demo has no mail server, so the final page depends on their
+	// environment. What we own is the request: right endpoint, right user.
+	test('sends the reset request for the given user', async ({
+		page,
+		forgotPasswordPage,
+	}) => {
+		await forgotPasswordPage.goto();
+		const resetRequest = page.waitForRequest(
+			(request) =>
+				request.method() === 'POST' &&
+				request.url().includes('/auth/requestResetPassword'),
+		);
+
+		await forgotPasswordPage.requestReset(credentials.username);
+
+		const form = new URLSearchParams((await resetRequest).postData());
+		expect(form.get('username')).toBe(credentials.username);
+	});
+
+	test('returns to login on cancel', async ({
+		page,
+		forgotPasswordPage,
+	}) => {
+		await forgotPasswordPage.goto();
+		await forgotPasswordPage.cancelButton.click();
+
+		await expect(page).toHaveURL(/auth\/login/);
 	});
 });

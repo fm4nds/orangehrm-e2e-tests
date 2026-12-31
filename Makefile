@@ -27,12 +27,10 @@ open:
 
 report:
 	@echo "Running tests and generating HTML report..."
-	npx playwright test --reporter=html
+	npx playwright test || true
 	@echo "Opening HTML report..."
 	npx playwright show-report
 
 clean:
 	@echo "Removing temporary test files..."
-	-@if exist "test-results" rmdir /s /q test-results
-	-@if exist "playwright-report" rmdir /s /q playwright-report
-	-@if exist "playwright/.cache" rmdir /s /q playwright\.cache
+	rm -rf test-results playwright-report playwright/.cache

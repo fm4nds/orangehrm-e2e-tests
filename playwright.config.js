@@ -1,34 +1,41 @@
 import { defineConfig, devices } from '@playwright/test';
-/**
- * @see https://playwright.dev/docs/test-configuration
- */
+
+const isCI = !!process.env.CI;
+
 export default defineConfig({
 	testDir: './tests',
-	timeout: 60000,
+	timeout: 60_000,
+	expect: { timeout: 15_000 },
 	fullyParallel: true,
-	forbidOnly: !!process.env.CI,
-	retries: process.env.CI ? 2 : 0,
-	workers: process.env.CI ? 1 : undefined,
-	reporter: 'html',
+	forbidOnly: isCI,
+	retries: isCI ? 2 : 0,
+	workers: 2,
+	reporter: isCI
+		? [['html', { open: 'never' }], ['github'], ['list']]
+		: [['html', { open: 'on-failure' }], ['list']],
 	use: {
-		baseURL: 'https://opensource-demo.orangehrmlive.com',
+		baseURL:
+			process.env.BASE_URL ??
+			'https://opensource-demo.orangehrmlive.com',
 		trace: 'on-first-retry',
+		screenshot: 'only-on-failure',
 	},
-
 	projects: [
+		{ name: 'setup', testMatch: /auth\.setup\.js/ },
 		{
 			name: 'chromium',
 			use: { ...devices['Desktop Chrome'] },
+			dependencies: ['setup'],
 		},
-
 		{
 			name: 'firefox',
 			use: { ...devices['Desktop Firefox'] },
+			dependencies: ['setup'],
 		},
-
 		{
 			name: 'webkit',
 			use: { ...devices['Desktop Safari'] },
+			dependencies: ['setup'],
 		},
 	],
 });

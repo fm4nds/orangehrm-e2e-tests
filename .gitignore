@@ -92,3 +92,5 @@ dist
 # Temporary folders
 tmp/
 temp/
+
+/playwright/.auth/
