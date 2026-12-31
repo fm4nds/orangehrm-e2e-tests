@@ -12,7 +12,7 @@
 		"test:smoke": "playwright test --grep @smoke"
 	},
 	"keywords": [],
-	"author": "Amanda Galindo",
+	"author": "Amanda Lima",
 	"license": "ISC",
 	"description": "E2E tests for OrangeHRM with Playwright",
 	"lint-staged": {
