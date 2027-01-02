@@ -47,3 +47,7 @@ tests/
 ├── pages/          # page objects
 └── specs/          # tests
 ```
+
+---
+
+Made by [Amanda Lima](https://fm4nds.github.io/en/), Senior QA Engineer.
